@@ -181,8 +181,12 @@ def evaluate(seeds: list[Seed], stakes: list[Stake], compare_naive: bool = False
     Returns {entity_name: EntityResult}. Raises InputError on invalid data.
     """
     validate(stakes)
+    for s in seeds:
+        if not isinstance(s.status, str) or not s.status.strip():
+            raise InputError(f"blocked person {s.name!r} has no usable status: {s.status!r}")
     seed_map = {s.name: s for s in seeds}
-    applied = {s.name for s in seeds if s.status == "blocked"}
+    # "Blocked" or "blocked " must not silently drop a seed to not_blocked.
+    applied = {s.name for s in seeds if s.status.strip().lower() == "blocked"}
     nodes = set(seed_map) | {s.owner for s in stakes} | {s.entity for s in stakes}
 
     def edges_with(unknown_at: float):
