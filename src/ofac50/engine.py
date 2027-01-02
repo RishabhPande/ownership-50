@@ -36,6 +36,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import math
 from numbers import Real
+import unicodedata
 
 THRESHOLD = 50.0
 EPS = 1e-9
@@ -122,6 +123,22 @@ def validate(stakes: list[Stake]) -> None:
             )
 
 
+def _check_name_spellings(names) -> None:
+    """Names match exactly, so two spellings of one party would split its stakes."""
+    spellings: dict[str, str] = {}
+    for name in names:
+        if not isinstance(name, str):
+            continue
+        folded = " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+        other = spellings.setdefault(folded, name)
+        if other != name:
+            first, second = sorted((other, name))
+            raise InputError(
+                f"names {first!r} and {second!r} differ only in capitalization, spacing "
+                "or character width: use one spelling for one party"
+            )
+
+
 def _fixed_point(nodes, edges, seeds, greatest):
     """Least or greatest fixed point of the blocked-set operator.
 
@@ -188,6 +205,7 @@ def evaluate(seeds: list[Seed], stakes: list[Stake], compare_naive: bool = False
     # "Blocked" or "blocked " must not silently drop a seed to not_blocked.
     applied = {s.name for s in seeds if s.status.strip().lower() == "blocked"}
     nodes = set(seed_map) | {s.owner for s in stakes} | {s.entity for s in stakes}
+    _check_name_spellings(nodes)
 
     def edges_with(unknown_at: float):
         return [(s.owner, s.entity, s.pct if s.pct is not None else unknown_at) for s in stakes]
